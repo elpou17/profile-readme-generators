@@ -1,0 +1,94 @@
+import React, { useMemo, useRef } from 'react';
+
+import { Panel } from '#/components/organisms/panel';
+import { Fields } from '#/components/molecules/fields';
+import { DisplayBlock } from '#/components/atoms/display-block';
+
+import { actions } from 'lib/command';
+import { useCanvas, useForceUpdate } from 'hooks';
+import { cn, debounce, filterArrayByQueryMatch, getSocialImgUrl } from 'utils';
+
+import { social_icons } from 'resources';
+import { CanvasContent, CanvasSection, Sections } from 'types';
+
+export function Adding() {
+  const inputRef = useRef<HTMLInputElement>(null);
+  const forceUpdate = useForceUpdate();
+  const { sections } = useCanvas();
+
+  const usedSocials = useMemo(() => {
+    const socialsSection = sections.find(
+      (section: CanvasSection) => section.type === Sections.SOCIALS
+    );
+    const content = socialsSection?.props.content as CanvasContent;
+    return Object.keys(content?.socials || {});
+  }, [sections]);
+
+  function handleAddSocial(
+    name: string,
+    value: Record<string, unknown>,
+    isUsed: boolean
+  ) {
+    return () => {
+      const path = `content.socials.${name}`;
+
+      if (isUsed) {
+        actions.canvas.edit({ path, value: undefined });
+      } else {
+        actions.canvas.edit({ path, value });
+      }
+    };
+  }
+
+  const { value = '' } = inputRef.current || {};
+
+  const filteredOptions = filterArrayByQueryMatch(value, social_icons, [
+    'name',
+    'short_name',
+  ]);
+
+  return (
+    <>
+      <Fields.Compound.Input
+        ref={inputRef}
+        onInput={debounce(forceUpdate, 200)}
+        placeholder="Search..."
+        className="mb-md"
+      />
+
+      <Panel.Scrollable>
+        <div className="h-full grid grid-cols-3 gap-xs items-start content-start">
+          {filteredOptions.map(({ icons: [icon], name, short_name, badge }) => {
+            const isUsed = usedSocials.includes(name);
+
+            return (
+              <button
+                key={name}
+                onClick={handleAddSocial(
+                  name,
+                  { ...badge, short_name, icon },
+                  isUsed
+                )}
+              >
+                <DisplayBlock.Container className={cn(isUsed && 'is-used')}>
+                  <DisplayBlock.Content>
+                    <img
+                      style={{
+                        width: '40%',
+                        height: '40%',
+                      }}
+                      src={getSocialImgUrl('icon', name, { icon })}
+                    />
+                    <DisplayBlock.Label className="text-xs">
+                      {short_name ?? name}
+                    </DisplayBlock.Label>
+                  </DisplayBlock.Content>
+                </DisplayBlock.Container>
+              </button>
+            );
+          })}
+        </div>
+      </Panel.Scrollable>
+    </>
+  );
+}
